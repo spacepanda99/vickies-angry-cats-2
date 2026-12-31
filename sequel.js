@@ -464,54 +464,113 @@ function bandit(i,r,stride,look,hold,air=false) {
   ctx.restore();
 }
 
-const PLAN_TITLES=['ROCKET ALLEY','TRIPLE TROUBLE','LASER GATES','PROJECT NINE LIVES'];
-function planSheet(n) {
-  const ink='#dcfbff', gold='#ffe468';
-  steelPanel(-444,-191,888,382,8,'#1756aa','#a5d9ff',5);
-  for(let x=-420;x<=420;x+=30)cable('#2c6bb8',1,x,-174,x,174);
-  for(let y=-165;y<=165;y+=30)cable('#2c6bb8',1,-425,y,425,y);
-  ctx.strokeStyle=ink;ctx.lineWidth=2;ctx.strokeRect(-424,-173,848,346);
-  cable(ink,2,-424,-100,424,-100);
-  text('0'+(n+1)+' / 04',-334,-136,27,gold);
-  text(PLAN_TITLES[n],55,-134,43,ink,{font:'Bangers',weight:400});
-  ctx.lineJoin='round';ctx.lineCap='round';
-  ctx.lineWidth=5;ctx.strokeStyle=ink;
-  if(n===0){
-    for(let j=0;j<6;j++)chev(-342+j*37,90,17,gold);
-    for(let j=0;j<5;j++)ctx.strokeRect(19+j*68,24-j*19,31,90+j*19);
-    wheel(-164,14,58,'#185baa',ink,5);
-    cable(ink,5,-215,-11,-214,-58,-183,-37);cable(ink,5,-147,-40,-116,-58,-115,-14);
-    cable(gold,7,-90,15,0,15,-22,-4);cable(gold,7,0,15,-22,34);
-    for(let i=-1;i<=1;i++)cable(ink,4,-346,15+i*15,-246,15+i*15);
-  } else if(n===1){
-    wheel(-318,33,35,'#1756aa',ink);
-    cable(gold,5,-280,33,-116,33);
-    for(const i of [-1,0,1]){
-      const y=35+i*77;
-      cable(gold,5,-116,33,147,y,284,y);
-      wheel(147,y,22,'#1756aa',ink);
-      wheel(310,y,30,'#1756aa',ink);
-      wheel(310,y,14,gold,null);
-    }
-  } else if(n===2){
-    for(let i=0;i<4;i++){
-      const x=-294+196*i;
-      for(const y of [-58,127])steelPanel(x-42,y-11,84,22,6,ink,null);
-      ctx.setLineDash(i%2?[12,12]:[]);cable(i%2?ink:'#ff8199',9,x,-40,x,109);ctx.setLineDash([]);
-    }
-    cable(gold,5,-375,56,-216,56,-115,-12,55,-12,140,73,368,73,344,54);
-  } else {
+// Blueprint scribbles are drawn in place so the plans can come to life.
+function planSheet(n,age=0) {
+  const chalk='#fff9dd', yellow='#ffdf46', paper='#164481', red='#ff544a';
+  const ink=(...points)=>cable(chalk,5,...points);
+  const note=(words,x,y,size,col=chalk,angle=0)=>{
+    ctx.save();ctx.translate(x,y);ctx.rotate(angle);
+    text(words,0,0,size,col,{font:'Bangers',weight:400,stroke:paper,strokeW:5});
+    ctx.restore();
+  };
+  const arrow=(x,y,cx,cy,ex,ey)=>{
+    ctx.strokeStyle=yellow;ctx.lineWidth=6;
+    ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(cx,cy,ex,ey);ctx.stroke();
+    ctx.save();ctx.translate(ex,ey);ctx.rotate(Math.atan2(ey-cy,ex-cx));
+    cable(yellow,6,-19,-11,0,0,-18,12);ctx.restore();
+  };
+  function crook(x,y,r,stunned=false) {
+    ctx.save();ctx.translate(x,y);ctx.scale(r/60,r/60);
+    for(const s of [-1,1])wheel(s*43,-45,17,paper,chalk,5);
+    wheel(0,0,58,paper,chalk,5);
+    steelPanel(-46,-20,92,33,15,chalk,null);
     for(const s of [-1,1]){
-      cable(ink,10,s*106,45,s*204,-13,s*279,66);
-      wheel(s*204,-13,19,'#185baa',gold);
-      cable(ink,7,s*247,118,s*247,94,s*279,66,s*316,92,s*316,116);
+      if(stunned){
+        for(const j of [-1,1])cable(paper,5,20*s-8,-4+j*9,20*s+8,-4-j*9);
+      }else wheel(19*s+3,-4,7,paper,null);
     }
-    wheel(0,41,103,'#1756aa',gold,6);
-    wheel(0,41,84,'#1756aa',ink,4);
-    for(const s of [-1,1])wheel(s*33,42,21,'#1756aa',ink,6);
-    cable(ink,6,-26,92,0,82,26,92);
-    cable(ink,6,-75,-9,75,-9);ctx.strokeStyle=ink;ctx.strokeRect(-46,-74,92,64);
+    wheel(0,20,7,chalk,null);
+    if(stunned)wheel(0,38,7,chalk,null);
+    else ink(-15,32,4,39,25,29);
+    ctx.restore();
   }
+  ctx.save();ctx.lineJoin='round';ctx.lineCap='round';
+  steelPanel(-444,-191,888,382,8,enamel('#12396f','#1c5da0',-191,191),'#a5d9ff',5);
+  for(let x=-420;x<=420;x+=30)cable('#78b9ed3b',1,x,-175,x,175);
+  for(let y=-165;y<=165;y+=30)cable('#78b9ed3b',1,-425,y,425,y);
+  ctx.strokeStyle='#93cbf6';ctx.lineWidth=2;ctx.strokeRect(-424,-173,848,346);
+  note('PLAN '+['A','B','C'][n],-294,-96,67,chalk,-.11);
+  cable(chalk,4,-385,-47,-215,-69,-352,-34);
+  if(n===0){
+    // The bait has already attracted the wrong animal.
+    ink(-196,137,247,132,195,-124,-159,-102,-196,137);
+    ink(-159,-102,-114,-144,211,-159,195,-124);
+    ink(195,-124,247,132,298,101,211,-159);
+    for(let x=0;x<6;x++)ink(221+x*9,-94+35*x,237+x*9,-109+35*x);
+    ink(-169,-68,201,-89);ink(-151,132,-123,-68);
+    crook(30,9+4*Math.sin(age*23),85);
+    ctx.save();ctx.translate(29,83+5*Math.sin(age*23));ctx.rotate(-.12);
+    ctx.beginPath();ctx.ellipse(0,0,69,24,0,0,7);ctx.fillStyle=yellow;ctx.fill();
+    cable(yellow,12,-60,0,-94,-23,-94,21,-60,0);
+    wheel(43,-4,6,paper,null);ctx.restore();
+    note('BAIT',-315,49,48,yellow,-.13);arrow(-264,61,-199,104,-85,89);
+    note('BURP!',317,-89,57,yellow,.16);
+    cable(yellow,5,137,-31,158,-41,153,-51,183,-67);
+  } else if(n===1){
+    const punch=beat(age,.06,.36), contact=age>.32, end=-45+192*punch;
+    steelPanel(-349,0,107,110,9,paper,chalk,6);
+    for(let j=0;j<3;j++)ink(-324+j*27,23,-324+j*27,90);
+    const coils=[-242,53];
+    for(let j=0;j<15;j++)coils.push(-239+(end+227)*j/14,j%2?19:87);
+    ink(...coils);
+    const kick=contact?Math.sin(21*age)*7:0;
+    crook(263+kick,33+kick,95,contact);
+    steelPanel(end-24,-3,55,113,9,'#a22f43',chalk,6);
+    steelPanel(end+10,-36,131,145,49,red,chalk,6);
+    steelPanel(end+5,64,82,49,23,red,chalk,5);
+    cable('#ffbbb0',7,end+45,-10,end+76,-13,end+94,-5);
+    arrow(-181,-89,-24,-152,87,-84);
+    if(contact){
+      note('POW!',260,-115,78,yellow,-.13);
+      for(const [x,y] of [[152,-73],[366,-38],[381,66]])starShape(x,y,22,yellow,chalk);
+    }
+  } else {
+    const rumble=Math.sin(age*51)*3;
+    ctx.save();ctx.translate(-20,rumble);
+    crook(-22,-60,71);
+    steelPanel(-167,59,372,61,29,paper,chalk,6);
+    for(const x of [-100,128])wheel(x,125,21,paper,chalk,5);
+    // A vacuum cleaner with a ludicrously large rocket strapped to it.
+    steelPanel(-191,-8,343,80,21,paper,chalk,6);
+    ink(141,-7,240,31,141,71);
+    ink(-191,9,-230,-12,-230,75,-191,54);
+    const tip=-367+rumble*6;
+    cable(yellow,8,-233,6,-311,-7,-285,17,tip,32,-285,48,-313,71,-232,57);
+    for(const x of [-135,86])ink(x,-6,x,70);
+    note('VAC–2',-19,30,56);
+    ctx.restore();
+    arrow(96,-61,202,-118,316,-23);
+    const pop=beat(age,.18,.34);
+    if(pop){
+      ctx.save();ctx.translate(252,76);ctx.rotate(-.22);
+      const scale=1+.36*(1-pop);
+      ctx.scale(scale,scale);ctx.globalAlpha=pop;
+      steelPanel(-148,-49,296,98,8,'#ffee57','#fff8c4',6);
+      text('GENIUS!',0,2,79,'#17386d',{font:'Bangers',weight:400});
+      ctx.restore();
+    }
+  }
+  if(n<2&&age>.52){
+    const k=beat(age,.52,.63);
+    ctx.save();ctx.translate(-307,76);ctx.rotate(-.23);
+    ctx.globalAlpha=k;ctx.scale(1.5-.5*k,1.5-.5*k);
+    for(const s of [-1,1]){
+      cable(chalk,24,-51,56*s,56,-51*s);
+      cable(red,16,-51,56*s,56,-51*s);
+    }
+    ctx.restore();
+  }
+  ctx.restore();
 }
 
 function briefing(t) {
@@ -527,9 +586,9 @@ function briefing(t) {
   glow.addColorStop(0,'#ffce6590');glow.addColorStop(1,'#ffd26b00');
   ctx.fillStyle=glow;ctx.fillRect(0,-280,1600,1350);
   for(let i=0;i<7;i++)steelPanel(-1300,454+i*80,4600,81,5,i%2?'#89564d':'#995e50',iron,4);
-  ctx.translate(800,576);ctx.scale(.94+.017*t,.94+.017*t);
-  const turn=Math.min(3,Math.max(0,(t-.1)/1.31)), n=Math.floor(turn);
-  const k=n===3?0:beat(turn-n,.62,1), laugh=beat(t,4.26,4.52);
+  ctx.translate(800,604);ctx.scale(1.045+.012*t,1.045+.012*t);
+  const turn=Math.max(0,t-.12), n=Math.min(2,Math.floor(turn)), age=turn-n;
+  const k=n===2?0:beat(age,.77,1), laugh=beat(t,2.55,2.8);
   for(const i of [0,2,1]){
     const s=i-1,r=s?113:137,x=s*372;
     const y=(s?-236:-314)+9*Math.sin(5*t+i)-laugh*Math.abs(Math.sin(t*18+i))*18;
@@ -550,12 +609,12 @@ function briefing(t) {
     ctx.save();ctx.translate(2*j,6*j);ctx.rotate(.024*Math.sin(j));
     steelPanel(-444,-191,888,382,8,'#b5e4ff','#255080',4);ctx.restore();
   }
-  if(!k)planSheet(n);
+  if(!k)planSheet(n,age);
   else {
     planSheet(n+1);
     // The lifted right edge curls under the paw as the sheet peels away.
     const x=444-888*k, lift=Math.sin(k*Math.PI);
-    ctx.save();ctx.beginPath();ctx.rect(-450,-200,x+450,400);ctx.clip();planSheet(n);ctx.restore();
+    ctx.save();ctx.beginPath();ctx.rect(-450,-200,x+450,400);ctx.clip();planSheet(n,age);ctx.restore();
     ctx.beginPath();ctx.moveTo(x,-191);ctx.quadraticCurveTo(x+70*lift,-25,x,191);
     ctx.lineTo(x-306*lift,160-64*lift);
     ctx.quadraticCurveTo(x-175*lift,-20,x-269*lift,-190-106*lift);
@@ -639,7 +698,7 @@ function morningRaid(t) {
   ctx.restore();
 }
 
-const PLANS_AT=5.15, MORNING_AT=10.95;
+const PLANS_AT=5.15, MORNING_AT=8.95;
 function drawIntroUI(){
   const t=intro.t/60;
   if(t<PLANS_AT)nightRaid(t);

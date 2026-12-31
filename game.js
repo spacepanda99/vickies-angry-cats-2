@@ -17,7 +17,7 @@ const POWER = 0.18;                        // launch speed per unit of pull
 const STEP = 1000 / 60;
 const GRAV_STEP = 0.001 * STEP * STEP;     // Matter's per-step gravity at gravity.y = 1
 const MAX_SPEED = 26;                      // keeps fast cats from passing through thin blocks
-const GAME_VERSION = 202;                   // bump with each release (matches the sw.js cache name)
+const GAME_VERSION = 203;                   // bump with each release (matches the sw.js cache name)
 const FONT = "Fredoka, 'Trebuchet MS', 'Segoe UI', sans-serif";
 
 const canvas = document.getElementById('game');
@@ -3517,7 +3517,7 @@ function drawLevels() {
 }
 
 // ---------------------------------------------------------------- opening cut scene
-const INTRO_LEN = 19 * 60;
+const INTRO_LEN = 17 * 60;
 let intro = null;                                   // { t } in frames while it plays
 function startIntro() {
   intro = { t: 0 }; state = 'intro';
