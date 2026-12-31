@@ -1,0 +1,12 @@
+
+# raw Lyria API responses (base64 audio, already saved as mp3)
+tools/music/*.raw.json
+
+# API keys / secrets (never commit)
+.env
+.env.*
+*.key
+
+# Local deployment target and original production source material
+.firebaserc
+tools/music/

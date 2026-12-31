@@ -1,0 +1,198 @@
+[
+ {
+  "name": "meow-1",
+  "label": "meow",
+  "seconds": 0.76,
+  "pitch": 516,
+  "sourceAt": 0.34
+ },
+ {
+  "name": "meow-2",
+  "label": "meow",
+  "seconds": 0.64,
+  "pitch": 552,
+  "sourceAt": 3.4
+ },
+ {
+  "name": "meow-3",
+  "label": "meow",
+  "seconds": 0.6,
+  "pitch": 500,
+  "sourceAt": 5.3
+ },
+ {
+  "name": "meow-4",
+  "label": "meow",
+  "seconds": 0.62,
+  "pitch": 552,
+  "sourceAt": 8.38
+ },
+ {
+  "name": "meow-5",
+  "label": "meow",
+  "seconds": 0.6,
+  "pitch": 552,
+  "sourceAt": 9.66
+ },
+ {
+  "name": "meow-6",
+  "label": "meow",
+  "seconds": 0.6,
+  "pitch": 533,
+  "sourceAt": 15.54
+ },
+ {
+  "name": "meow-7",
+  "label": "higher meow",
+  "seconds": 0.84,
+  "pitch": 696,
+  "sourceAt": 18.5
+ },
+ {
+  "name": "meow-8",
+  "label": "meow",
+  "seconds": 0.62,
+  "pitch": 533,
+  "sourceAt": 19.7
+ },
+ {
+  "name": "meow-9",
+  "label": "meow",
+  "seconds": 0.92,
+  "pitch": 500,
+  "sourceAt": 20.44
+ },
+ {
+  "name": "meow-10",
+  "label": "lower meow",
+  "seconds": 0.82,
+  "pitch": 471,
+  "sourceAt": 32.54
+ },
+ {
+  "name": "meow-11",
+  "label": "meow",
+  "seconds": 0.8,
+  "pitch": 516,
+  "sourceAt": 34.82
+ },
+ {
+  "name": "meow-12",
+  "label": "long meow",
+  "seconds": 1.44,
+  "pitch": 500,
+  "sourceAt": 36.18
+ },
+ {
+  "name": "chirp-1",
+  "label": "chirp",
+  "seconds": 0.4,
+  "pitch": 533,
+  "sourceAt": 1.42
+ },
+ {
+  "name": "chirp-2",
+  "label": "lower chirp",
+  "seconds": 0.44,
+  "pitch": 372,
+  "sourceAt": 1.98
+ },
+ {
+  "name": "chirp-3",
+  "label": "chirp",
+  "seconds": 0.48,
+  "pitch": 500,
+  "sourceAt": 6.4
+ },
+ {
+  "name": "chirp-4",
+  "label": "chirp",
+  "seconds": 0.32,
+  "pitch": 533,
+  "sourceAt": 11.02
+ },
+ {
+  "name": "chirp-5",
+  "label": "chirp",
+  "seconds": 0.54,
+  "pitch": 516,
+  "sourceAt": 12.66
+ },
+ {
+  "name": "chirp-6",
+  "label": "chirp",
+  "seconds": 0.34,
+  "pitch": 516,
+  "sourceAt": 16.7
+ },
+ {
+  "name": "chirp-7",
+  "label": "chirp",
+  "seconds": 0.46,
+  "pitch": 533,
+  "sourceAt": 21.86
+ },
+ {
+  "name": "chirp-8",
+  "label": "lower chirp",
+  "seconds": 0.34,
+  "pitch": 471,
+  "sourceAt": 22.44
+ },
+ {
+  "name": "chirp-9",
+  "label": "chirp",
+  "seconds": 0.48,
+  "pitch": 516,
+  "sourceAt": 23.7
+ },
+ {
+  "name": "chirp-10",
+  "label": "lower chirp",
+  "seconds": 0.36,
+  "pitch": 485,
+  "sourceAt": 24.36
+ },
+ {
+  "name": "chirp-11",
+  "label": "lower chirp",
+  "seconds": 0.54,
+  "pitch": 471,
+  "sourceAt": 25.6
+ },
+ {
+  "name": "chirp-12",
+  "label": "lower chirp",
+  "seconds": 0.38,
+  "pitch": 471,
+  "sourceAt": 28.32
+ },
+ {
+  "name": "chirp-13",
+  "label": "chirp",
+  "seconds": 0.5,
+  "pitch": 516,
+  "sourceAt": 29.16
+ },
+ {
+  "name": "chirp-14",
+  "label": "lower chirp",
+  "seconds": 0.42,
+  "pitch": 485,
+  "sourceAt": 30.8
+ },
+ {
+  "name": "chirp-15",
+  "label": "lower chirp",
+  "seconds": 0.4,
+  "pitch": 485,
+  "sourceAt": 39.78
+ },
+ {
+  "name": "chirp-16",
+  "label": "lower chirp",
+  "seconds": 0.38,
+  "pitch": 485,
+  "sourceAt": 40.62
+ }
+]

@@ -1,0 +1,94 @@
+"""Run with python tests/campaign.py after installing Playwright and Chromium.
+Checks real Matter.js shots in an isolated local browser with a fixed frame clock.
+"""
+import functools
+import http.server
+import pathlib
+import shutil
+import threading
+from playwright.sync_api import sync_playwright
+
+# (launch angle in degrees, power tap in frames after launch)
+SHOTS = [
+    [(5,85)], [(30,35)], [(25,58)], [(-1,85)],
+    [(22,0)], [(33,28),(25,58)], [(8,95)], [(10,58)],
+    [(-1,85),(28,35)], [(37,35)], [(37,46),(0,75)], [(-1,85)],
+    [(28,35)], [(16,58)], [(8,95),(28,35)], [(40,38)]
+]
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+def check(page):
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.add_init_script('window.requestAnimationFrame = () => 0')
+    page.goto(f'http://127.0.0.1:{server.server_port}/')
+    page.evaluate('''() => {
+      sfx.on=false; music.on=false;
+      startIntro();
+      for(let i=0;i<780;i++){step(); if(i%30===0) render();}
+      if(state!=='play'||levelIdx!==0) throw Error("Opening transition");
+    }''')
+    for level, shots in enumerate(SHOTS, 1):
+        result = page.evaluate('''([level,shots])=>{
+          let seed=level; Math.random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
+          frame=0; loadLevel(level-1);
+          const count=coonsAlive();
+          for(let i=0;i<144;i++){step();if(i===38)render();}
+          if(count!==coonsAlive() || score!==0)throw Error('Unstable fort '+level);
+          for(const [angle,tap] of shots){
+            if(phase!=='aim'||state!=='play')break;
+            const len=current==='cece'?121:130, a=angle*Math.PI/180;
+            pull={x:-len*Math.cos(a), y:len*Math.sin(a)};launch();
+            for(let i=0;i<610&&phase==='flying'&&state==='play';i++){
+              if(i===tap)usePower();
+              step();
+              if(i===55 || i===82) render();
+              if(!coonsAlive())break;
+            }
+            if(!coonsAlive())break;
+          }
+          for(let i=0;i<95&&state==='play';i++)step();
+          render();
+          return [state, coonsAlive(),devices.filter(d=>d.type==='fuse'&&d.body.game.dead).length];
+        }''',[level,shots])
+        print(level, result, flush=True)
+        if result[0] != ('outro' if level == 16 else 'won'):
+            errors.append(f'Level {level} {result}')
+        if level in (2,10,16) and result[2] != 3:
+            errors.append(f'Missing triple on {level}')
+    assert not errors,errors
+    # Replay shot metadata and state snapshots without contacting Firebase.
+    page.evaluate("""() => {
+      let shot;
+      duel={game:1,turn:0,seat:0,room:{child:()=>({set:s=>{shot=s}})}};
+      loadLevel(9);
+      const gate=devices.find(d=>d.type==='gate');
+      const signal=gatePhase(gate);
+      duelShoot('baby',{x:-115,y:45},false);
+      frame+=81; duel.seat=1;duel.shotId=null;
+      duelOnShot(shot);
+      if(gatePhase(gate)!==signal || phase!=='flying') throw Error('Gate timing');
+      loadLevel(2);
+      devices[0].ball.game.on=true;
+      const ball=duelWorld();
+      loadLevel(2);duelApplyBodies({turn:0,l0:'cleo',b0:ball.w,gone0:ball.gone},true);
+      if(!devices[0].ball.game.on) throw Error('Hoist reset');
+      loadLevel(1);
+      Composite.remove(engine.world,devices[0].body);
+      const fuses=duelWorld();
+      loadLevel(1);duelApplyBodies({turn:0,l0:'baby',b0:fuses.w,gone0:fuses.gone},true);
+      if(!devices[0].body.game.dead||devices[1].body.game.dead) throw Error('Fuse state');
+      duel=null;
+    }""")
+
+if __name__=='__main__':
+    root=pathlib.Path(__file__).resolve().parents[1]
+    with http.server.ThreadingHTTPServer(('127.0.0.1',0), functools.partial(Quiet,directory=root)) as server:
+        threading.Thread(target=server.serve_forever,daemon=True).start()
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(executable_path=shutil.which('chromium'))
+            check(browser.new_page(viewport={'width':960,'height':540}))
+            browser.close()

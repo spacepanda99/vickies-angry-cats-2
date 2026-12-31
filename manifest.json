@@ -1,0 +1,16 @@
+{
+  "name": "Vickie's Angry Cats 2",
+  "short_name": "Angry Cats 2",
+  "id": "./",
+  "description": "Vickie’s Angry Cats 2 — Revenge of the Raccoons",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#c4e4dd",
+  "theme_color": "#c4e4dd",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
