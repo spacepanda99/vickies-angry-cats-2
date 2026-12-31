@@ -17,16 +17,22 @@
   canvas { display: block; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
   #fsbtn { position: fixed; display: none; z-index: 2; border: 2px solid rgba(255,255,255,0.5); border-radius: 14px; color: #fff; font-family: Fredoka, 'Trebuchet MS', sans-serif; font-weight: 700; box-shadow: 0 4px 0 rgba(0,0,0,0.25); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; padding: 0; }
   #fsbtn:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,0.25); }
+  #aimbtn { position: fixed; z-index: 2; padding: 0; border: .09em solid #c9a77a; border-radius: .65em; background: #fff6e6; color: #5b3a1e; box-shadow: 0 .14em 0 #0004; font: 700 1em Fredoka, 'Trebuchet MS', sans-serif; white-space: nowrap; touch-action: manipulation; cursor: pointer; }
+  #aimbtn::after { content: 'OFF'; display: inline-block; width: 2.9em; margin-left: .5em; border-radius: 1em; color: white; background: #78665e; font-size: .82em; line-height: 1.6; vertical-align: middle; }
+  #aimbtn[aria-pressed="true"] { border-color: #21906a; background: #e2fff1; color: #125c43; }
+  #aimbtn[aria-pressed="true"]::after { content: 'ON'; background: #127658; }
+  #aimbtn:active { transform: translateY(2px); }
 </style>
 </head>
 <body>
 <canvas id="game"></canvas>
+<button id="aimbtn" type="button" hidden aria-label="Precision Aim" aria-pressed="false">Precision Aim</button>
 <button id="fsbtn" type="button"></button>
 <script src="matter.min.js"></script>
-<script src="backdrop.js?v=204"></script>
-<script src="sequel.js?v=204"></script>
-<script src="game.js?v=204"></script>
-<script src="duel.js?v=204"></script>
-<script src="updates.js?v=204"></script>
+<script src="backdrop.js?v=205"></script>
+<script src="sequel.js?v=205"></script>
+<script src="game.js?v=205"></script>
+<script src="duel.js?v=205"></script>
+<script src="updates.js?v=205"></script>
 </body>
 </html>

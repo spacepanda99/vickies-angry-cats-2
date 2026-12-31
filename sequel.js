@@ -773,7 +773,7 @@ function drawMech(boss) {
 function mechMeter(){
   if(!LEVELS[levelIdx].mech || state!=='play' || duel)return;
   const fuses=devices.filter(d=>d.type==='fuse');
-  ctx.save();ctx.translate(UW*.41,52);
+  ctx.save();ctx.translate(Math.min(UW*.41, UW-1095),52); // leave room for both top buttons
   steelPanel(-159,-30,318,60,24,'#2d2248','#c6a7ff',3);
   text('SHIELD',-83,0,28,'#fff');
   fuses.forEach((d,i)=>wheel(0+i*56,0,16,d.body.game.dead?'#60596d':d.color,'#fff',3));

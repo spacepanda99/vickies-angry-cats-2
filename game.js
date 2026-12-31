@@ -16,7 +16,7 @@ const SNAP_PULL = 124;                     // CeCe is heavy: pull her right to t
 const POWER = 0.18;                        // launch speed per unit of pull
 const STEP = 1000 / 60;
 const MAX_SPEED = 26;                      // keeps fast cats from passing through thin blocks
-const GAME_VERSION = 204;                   // bump with each release (matches the sw.js cache name)
+const GAME_VERSION = 205;                   // bump with each release (matches the sw.js cache name)
 const FONT = "Fredoka, 'Trebuchet MS', 'Segoe UI', sans-serif";
 
 const canvas = document.getElementById('game');
@@ -1623,7 +1623,7 @@ window.addEventListener('keydown', e => {
   if (state === 'duel') return;   // the lobby has no keyboard shortcuts (the name box handles its own keys)
   if (duel) return;
   if (e.key === 'r' && (state === 'play' || state === 'won' || state === 'lost')) loadLevel(levelIdx);
-  if (e.key === ' ' && state === 'play') usePower();
+  if (e.key === ' ' && state === 'play' && e.target !== aimBtn) usePower();
 });
 
 // ---------------------------------------------------------------- drawing helpers
@@ -2503,6 +2503,28 @@ function snappedBands() {
   ctx.lineCap = 'butt';
 }
 
+function drawBasicArc() {
+  const GRAV_STEP = .001 * STEP * STEP;
+  const v0 = launchVel(current, pull);
+  let x = SLING.x + pull.x, y = SLING.y + pull.y, vx = v0.x, vy = v0.y;
+  const fa = 1 - (CATS[current].frictionAir || 0.004);
+  let warped = false;
+  for (let i = 1; i <= 70; i++) {
+    if (!warped) {
+      const q = portals.find(o => Math.hypot(x - o.x, y - o.y) < PORTAL_R * 0.8);
+      if (q) { x = portals[q.link].x; y = portals[q.link].y; warped = true; }
+    }
+    const z = inBubble(x, y);
+    if (z) { vx *= 0.996; vy *= 0.996; }
+    vx *= fa; vy = vy * fa + (z ? 0 : GRAV_STEP); x += vx; y += vy;
+    if (y > GROUND) break;
+    if (i % 4 === 0) {
+      ctx.fillStyle = `rgba(255,255,255,${0.95 - i / 90})`; ctx.strokeStyle = `rgba(60,70,90,${0.5 - i / 160})`; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(x, y, 6 - i / 20, 0, 7); ctx.fill(); ctx.stroke();
+    }
+  }
+}
+
 function drawBubbles() {
   for (const z of bubbles) {
     const gr = ctx.createRadialGradient(z.x - z.r * 0.3, z.y - z.r * 0.3, z.r * 0.1, z.x, z.y, z.r);
@@ -3060,7 +3082,10 @@ function drawWorld() {
   }
   ctx.save(); ctx.translate(sj.x, sj.y); drawSlingFront(); ctx.restore();
   if (isNight()) drawNight();
-  if (loaded && dragging && !bandSnapped) drawTrajectory();
+  if (loaded && dragging && !bandSnapped) {
+    if (precisionAim) drawTrajectory();
+    else drawBasicArc();
+  }
 
   for (const p of particles) {
     const a = p.life / p.max;
@@ -3103,14 +3128,14 @@ function drawWorld() {
 // ---------------------------------------------------------------- HUD + screens (UI space: 900 tall, UW wide)
 
 function drawHUD() {
-  if (state === 'play' && dragging && current && !bandSnapped && Math.hypot(pull.x,pull.y)>25) drawAimWindow();
+  if (precisionAim && state === 'play' && dragging && current && !bandSnapped && Math.hypot(pull.x,pull.y)>25) drawAimWindow();
   else drawGateMonitor();
   mechMeter();
   if (duel) { duelHUD(); drawUpBanner(); return; }
   text('Score ' + score.toLocaleString(), 36, 46, 40, '#fff', { align: 'left', stroke: '#2a1a4a', strokeW: 8 });
   text(`Level ${levelIdx + 1}: ${LEVELS[levelIdx].name}`, 36, 92, 24, '#e7dcff', { align: 'left', stroke: '#2a1a4a', strokeW: 6, weight: 500 });
   if (state === 'play') {
-    if (!bigFullscreenButton(UW - 545, 56, 260, 72) && canFullscreen) {
+    if (!bigFullscreenButton(UW - 482, 56, 220, 72) && canFullscreen) {
       // in full screen: a plain 'Exit' button to leave it
       exitFullscreenButton(UW - 432, 56, 150, 72);
     }
@@ -3125,6 +3150,7 @@ function drawHUD() {
     if (introTimer > 0) hint = null;   // the camera is still on the fort: don't cover the level's tip until it swings back
   } else if (state === 'play' && phase === 'aim' && dragging && current === 'cece') {
     if (bandSnapped) hint = 'Snap! Let go to roll.';
+    else if (!precisionAim && snapStrain) hint = 'Ease off!';
   } else if (state === 'play' && phase === 'flying' && !powerUsed && flying[0] && !flying[0].game.done) {
     hint = flying[0].game.snapped ? "We're gonna need a bigger slingshot!" : null;
   }
@@ -3677,6 +3703,7 @@ function render() {
     else if (state === 'lost') centred(drawLost);
     else if (state === 'duelover' && duel) centred(drawDuelOver);
   }
+  placeAimButton();
   if (closeHint > 0) {
     closeHint--;
     setUI();
@@ -3694,6 +3721,34 @@ function render() {
     ctx.font = `600 16px ${FONT}`; ctx.fillStyle = '#ffe9a8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('Turn your phone sideways for a bigger game', window.innerWidth / 2, 22);
   }
+}
+
+// This is a local display preference. Duel shots and replays use the same inputs.
+const aimBtn = document.getElementById('aimbtn');
+const AIM_KEY = 'vickiesAngryCats2.precisionAim';
+let precisionAim = false;
+try { precisionAim = localStorage.getItem(AIM_KEY) === 'on'; } catch (e) { /* default off */ }
+aimBtn.setAttribute('aria-pressed', String(precisionAim));
+aimBtn.addEventListener('click', e => {
+  precisionAim = !precisionAim;
+  aimTrace = null;
+  aimBtn.setAttribute('aria-pressed', String(precisionAim));
+  if (e.detail) aimBtn.blur(); // Keep Space available for powers after pointer clicks.
+  try { localStorage.setItem(AIM_KEY, precisionAim ? 'on' : 'off'); } catch (e) { /* session only */ }
+});
+let aimLayout = '';
+function placeAimButton() {
+  const right = fsSlot ? fsSlot.x - fsSlot.w / 2 - 16 : UW - 372;
+  const key = state === 'play' ? [right, uiScale, uiOffY, dpr].join() : 'hidden';
+  if (key === aimLayout) return;
+  aimLayout = key;
+  aimBtn.hidden = state !== 'play';
+  if (aimBtn.hidden) return;
+  const s = uiScale / dpr;
+  Object.assign(aimBtn.style, {
+    left: (right - 310) * s + 'px', top: (20 + uiOffY) * s + 'px',
+    width: 310 * s + 'px', height: 72 * s + 'px', fontSize: 30 * s + 'px',
+  });
 }
 
 const fsBtn = document.getElementById('fsbtn');

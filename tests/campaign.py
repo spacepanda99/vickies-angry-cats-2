@@ -21,6 +21,26 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
 def check_aim(page):
+    toggle = page.get_by_role('button', name='Precision Aim')
+    for expected in (False, True, False):
+        page.reload()
+        assert not toggle.is_visible()
+        x, y, scale = page.evaluate("""() => {
+          sfx.on=false; music.on=false; loadLevel(6);
+          for(let i=0;i<240;i++)step();
+          render(); placeFsButton();
+          return [(SLING.x-cam.x)*worldScale,(SLING.y-cam.y)*worldScale,worldScale];
+        }""")
+        assert toggle.get_attribute('aria-pressed') == str(expected).lower()
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x-119*scale, y+14*scale)
+        assert page.evaluate('render(); dragging && !!aimTrace') == expected
+        page.mouse.move(x, y)
+        page.mouse.up()
+        toggle.click(timeout=3000)
+        assert page.evaluate('precisionAim') != expected
+
     # Real pointer releases on either side of the gate change. Compare the
     # preview with the contact and velocity recorded by the live game.
     for level, blocked in [(7, True), (7, False), (12, False)]:
@@ -42,6 +62,7 @@ def check_aim(page):
         contacts = page.evaluate("""blocked => {
           step(); render();
           if (snapStrain || bandSnapped || !dragging) throw Error('Ease off');
+          if (!aimTrace) throw Error('Precision Aim missing');
           const trace=tracePull();
           if(trace.crossings.length!==devices.filter(d=>d.type==='gate').length)
             throw Error('Missing gate');

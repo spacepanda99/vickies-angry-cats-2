@@ -579,6 +579,7 @@ function duelHUD() {
       : duel.myShot ? 'Your shot!' : `${duelOpp()} is aiming...`;
   else if (state === 'play' && phase === 'aim' && dragging && current === 'cece') {
     if (bandSnapped) hint = 'Snap! Let go to roll.';
+    else if (!precisionAim && snapStrain) hint = 'Ease off!';
   } else if (state === 'play' && phase === 'flying' && duel.myShot && !powerUsed && flying[0] && !flying[0].game.done) hint = CATS[flying[0].game.type].hint;
   if (hint) {
     ctx.font = `700 50px ${FONT}`;
