@@ -125,6 +125,27 @@ def check(page):
             errors.append(f'Level {level} {result}')
         if level in (2,10,16) and result[2] != 3:
             errors.append(f'Missing triple on {level}')
+    # Follow the actual level 16 win through the fake ending, radio scene and
+    # title card. Also check skipping during the reveal on a wide phone.
+    page.evaluate("""() => {
+      if(state!=='outro' || !bestStars[15]) throw Error('Missing victory');
+      while(state==='outro' && outro.t<OUTRO_LEN) {
+        step();
+        if(!outro || outro.t%12===0)render();
+      }
+      if(state!=='levels' || !finale || outro) throw Error('Ending transition');
+    }""")
+    original_size = page.viewport_size
+    page.set_viewport_size({'width':896,'height':414})
+    page.evaluate("""() => {
+      resize(); startOutro();
+      for(let i=0;i<(CLOSET_AT+5.4)*60;i++)step();
+      render();
+    }""")
+    page.mouse.click(830, 389)
+    assert page.evaluate("state==='levels' && !!finale && !outro && !!bestStars[15]")
+    page.set_viewport_size(original_size)
+    print('Closing cartoon, skip and saved win passed.')
     check_aim(page)
     assert not errors,errors
     # Replay shot metadata and state snapshots without contacting Firebase.
