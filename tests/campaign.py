@@ -20,6 +20,51 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+def check_aim(page):
+    # Real pointer releases on either side of the gate change. Compare the
+    # preview with the contact and velocity recorded by the live game.
+    for level, blocked in [(7, True), (7, False), (12, False)]:
+        x, y, scale = page.evaluate("""level => {
+          frame=0; loadLevel(level-1);
+          for(let i=0;i<240;i++)step();
+          render();
+          return [(SLING.x-cam.x)*worldScale,(SLING.y-cam.y)*worldScale,worldScale];
+        }""", level)
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x-129*scale, y)
+        page.evaluate("""() => {
+          for(let i=0;i<25;i++)step();
+          render();
+          if (!snapStrain || bandSnapped || upBanner) throw Error('Band warning');
+        }""")
+        page.mouse.move(x-119*scale, y+14*scale)
+        contacts = page.evaluate("""blocked => {
+          step(); render();
+          if (snapStrain || bandSnapped || !dragging) throw Error('Ease off');
+          const trace=tracePull();
+          if(trace.crossings.length!==devices.filter(d=>d.type==='gate').length)
+            throw Error('Missing gate');
+          for(let i=0; i<144 && !!arrival(trace)!==blocked; i++) step();
+          render();
+          if(!!arrival(tracePull())!==blocked || score || flying.length ||
+             devices.some(d=>d.flash)) throw Error('Aim preview');
+          return trace.crossings.map(h=>h.at);
+        }""", blocked)
+        page.mouse.up()
+        page.evaluate("""([contacts,blocked]) => {
+          const c=flying[0], gates=devices.filter(d=>d.type==='gate');
+          for(let t=1;t<=contacts.at(-1);t++){
+            step();
+            for(let i=0;i<gates.length;i++){
+              if(t<=contacts[i] && !!c.game.contacts?.has(gates[i])!==(t===contacts[i]))
+                throw Error('Gate arrival frame '+t+' expected '+contacts[i]);
+            }
+          }
+          if((c.velocity.x<0)!==blocked) throw Error('Gate forecast');
+        }""", [contacts, blocked])
+    print('Band recovery, gate deflection and passage checks passed.')
+
 def check(page):
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
@@ -59,6 +104,7 @@ def check(page):
             errors.append(f'Level {level} {result}')
         if level in (2,10,16) and result[2] != 3:
             errors.append(f'Missing triple on {level}')
+    check_aim(page)
     assert not errors,errors
     # Replay shot metadata and state snapshots without contacting Firebase.
     page.evaluate("""() => {

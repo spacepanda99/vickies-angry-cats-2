@@ -539,7 +539,7 @@ function duelPhase() {
     const g = c.game;
     if (g.done) continue;
     g.rest = Vector.magnitude(c.velocity) < 0.4 ? g.rest + 1 : 0;
-    if (g.rest > 50 || flyTimer > 60 * 10) g.done = true; else allDone = false;
+    if (g.rest > 32 || flyTimer > 60 * 10) g.done = true; else allDone = false;
   }
   if (allDone && hasFridge() && !shotRevealed) { shotRevealed = true; startReveal(10); return; }
   if (!allDone || reveal) return;
@@ -578,8 +578,7 @@ function duelHUD() {
     hint = duel.final ? (duel.myShot ? 'One shot to clear it!' : `${duelOpp()}'s one shot to match...`)
       : duel.myShot ? 'Your shot!' : `${duelOpp()} is aiming...`;
   else if (state === 'play' && phase === 'aim' && dragging && current === 'cece') {
-    const d = Math.hypot(pull.x, pull.y);
-    hint = bandSnapped ? 'Oops! Let go and watch her plop...' : snapStrain > 0 ? "It's creaking! Ease off!" : d > SNAP_PULL * 0.85 ? 'Easy... she\'s really heavy!' : null;
+    if (bandSnapped) hint = 'Snap! Let go to roll.';
   } else if (state === 'play' && phase === 'flying' && duel.myShot && !powerUsed && flying[0] && !flying[0].game.done) hint = CATS[flying[0].game.type].hint;
   if (hint) {
     ctx.font = `700 50px ${FONT}`;

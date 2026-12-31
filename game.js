@@ -15,9 +15,8 @@ const MAX_PULL = 130;
 const SNAP_PULL = 124;                     // CeCe is heavy: pull her right to the end and the band snaps
 const POWER = 0.18;                        // launch speed per unit of pull
 const STEP = 1000 / 60;
-const GRAV_STEP = 0.001 * STEP * STEP;     // Matter's per-step gravity at gravity.y = 1
 const MAX_SPEED = 26;                      // keeps fast cats from passing through thin blocks
-const GAME_VERSION = 203;                   // bump with each release (matches the sw.js cache name)
+const GAME_VERSION = 204;                   // bump with each release (matches the sw.js cache name)
 const FONT = "Fredoka, 'Trebuchet MS', 'Segoe UI', sans-serif";
 
 const canvas = document.getElementById('game');
@@ -504,9 +503,12 @@ let flag = { phi: 0, v: 0, grab: null, cheered: false };   // the Ukrainian flag
 let knocksThisFrame = 0;
 let duel = null;                  // the online duel (duel.js); null in the normal game
 let snapStrain = 0;              // frames CeCe has been held past the snap limit
-const SNAP_DELAY = 20;              // a third of a second of shaking and creaking before it breaks
+const SNAP_DELAY = 36;              // leave time for a touch player to ease off
 const BANNER_IN = 12, BANNER_HOLD = 52, BANNER_OUT = 12, BANNER_LEN = BANNER_IN + BANNER_HOLD + BANNER_OUT;
 
+function makeFloor() {
+  return Bodies.rectangle(WORLD_W / 2, GROUND + 60, WORLD_W * 3, 120, { isStatic: true, friction: 0.9, label: 'ground', collisionFilter: { category: 0x0004 } });
+}
 function newEngine() {
   engine = Engine.create({ enableSleeping: true, positionIterations: 10, velocityIterations: 8 });
   engine.gravity.y = 1;
@@ -611,7 +613,7 @@ function loadLevel(i) {
   LEVELS[i].build(lv);
   for (const v of lv.vacs) { v.x0 += FORT_X; v.x1 += FORT_X; }
   for (const list of [lv.blocks, lv.raccoons, lv.loot, lv.floats, lv.bubbles, lv.portals, lv.swings]) for (const o of list) { o.x += FORT_X; if (o.pts) o.pts = o.pts.map(([x, y]) => [x + FORT_X, y]); }
-  Composite.add(engine.world, Bodies.rectangle(WORLD_W / 2, GROUND + 60, WORLD_W * 3, 120, { isStatic: true, friction: 0.9, label: 'ground', collisionFilter: { category: 0x0004 } }));
+  Composite.add(engine.world, makeFloor());
   for (const b of lv.blocks) Composite.add(engine.world, makeBlock(b));
   for (const c of lv.raccoons) Composite.add(engine.world, makeCoon(c));
   for (const l of lv.loot) Composite.add(engine.world, makeLoot(l));
@@ -938,10 +940,10 @@ function portalLight(out) {
   }
   if (best) switchLamp(best);
 }
-function updatePortals() {
-  for (const q of portals) if (q.flap > 0) q.flap--;
+function updatePortals(ghost) {
+  if (!ghost) for (const q of portals) if (q.flap > 0) q.flap--;
   if (!portals.length) return;
-  for (const b of bodies()) {
+  for (const b of ghost ? [ghost] : bodies()) {
     const g = b.game;
     if (b.isStatic || b.isSleeping || !g || g.kind === 'balloon') continue;
     if (g.portalOut != null) {
@@ -952,9 +954,10 @@ function updatePortals() {
       const q = portals[i];
       if (i === g.portalOut || Math.hypot(b.position.x - q.x, b.position.y - q.y) > PORTAL_R * 0.8) continue;
       const out = portals[q.link], v = { x: b.velocity.x, y: b.velocity.y };
-      sparkle({ x: q.x, y: q.y }, 8);
+      if (!ghost) sparkle({ x: q.x, y: q.y }, 8);
       Body.setPosition(b, { x: out.x, y: out.y }); Body.setVelocity(b, v);
-      g.portalOut = q.link; q.flap = out.flap = 24;
+      g.portalOut = q.link; if (ghost) return;
+      q.flap = out.flap = 24;
       if (g.kind === 'cat') {
         portalLight(out);
         g.flaps = (g.flaps || 0) + 1;
@@ -1382,6 +1385,10 @@ function step() {
       // CeCe is heavy but soft: everything she hits soaks up some of her speed, so she can't bulldoze a whole level
       if (g.bump && g.rocket > 0) { Body.setVelocity(b, {x:23,y:Math.min(1,b.velocity.y)}); g.bump = false; }
       if (g.bump) { Body.setVelocity(b, Vector.mult(b.velocity, CATS[g.type].bumpDamp)); g.bump = false; }
+      // A powered cat rolling away beyond either edge cannot recover. Avoid
+      // watching an empty room until friction stops it several seconds later.
+      if ((b.position.x>WORLD_W+g.r && b.velocity.x>=0) ||
+          (b.position.x< -g.r && b.velocity.x<=0)) g.done=true;
       if (frame % 2 === 0) { g.trail.push({ x: b.position.x, y: b.position.y }); if (g.trail.length > 40) g.trail.shift(); }
     }
     if (b.position.y > H + 300 || (g && g.kind === 'balloon' && b.position.y < -600) || b.position.x < -300 || b.position.x > WORLD_W + 300) {
@@ -1438,7 +1445,7 @@ function updatePhase() {
       const g = c.game;
       if (g.done) continue;
       g.rest = Vector.magnitude(c.velocity) < 0.4 ? g.rest + 1 : 0;
-      if (g.rest > 50 || flyTimer > 60 * 10) g.done = true; else allDone = false;
+      if (g.rest > 32 || flyTimer > 60 * 10) g.done = true; else allDone = false;
     }
     // at night, hold on the fort while the fridge opens and shows what the shot did
     if (allDone && hasFridge() && !shotRevealed) { shotRevealed = true; startReveal(10); return; }
@@ -1481,9 +1488,9 @@ function updateCamera() {
     // follow the cat that's furthest along
     let lead = null;
     for (const c of flying) if (!c.game.done && (!lead || c.position.x > lead.position.x)) lead = c;
-    if (lead) { tx = lead.position.x - viewW * 0.4; ty = Math.max(-300, Math.min(CAM_TOP, lead.position.y - VIEW_H * 0.3)); }
+    if (lead) { tx = lead.position.x - viewW * 0.33; ty = Math.max(-300, Math.min(CAM_TOP, lead.position.y - VIEW_H * 0.3)); }
   } else if (state === 'play' && phase === 'aim') {
-    if (panning) tx = null;
+    if (panning || dragging) tx = null;
     else if (introTimer > 0) { introTimer--; tx = fortCenter - viewW / 2; }
     else if (panIdle < 100) { panIdle++; tx = null; }   // let her look at the fort for a moment after panning
     else tx = 0;
@@ -1541,16 +1548,18 @@ canvas.addEventListener('pointerdown', e => {
   if (duel) {
     // a duel: aim on your own turn, tap for the power while your cat flies, otherwise just look around
     if (duel.myShot && phase === 'aim' && current && Math.hypot(p.x - SLING.x - pull.x, p.y - SLING.y - pull.y) < 110) {
-      introTimer = 0; dragging = true; if (upBanner && upBanner.t < 0) upBanner.t = 0; updatePull(p); return;
+      introTimer = 0; dragging = true; upBanner = null; updatePull(p); return;
     }
     if (!duel.myShot) { introTimer = 0; panning = { sx: e.clientX, cx: cam.x }; return; }
   }
   if (phase === 'aim' && current && introTimer === 0 && Math.hypot(p.x - SLING.x - pull.x, p.y - SLING.y - pull.y) < 110) {
     dragging = true;
-    if (upBanner && upBanner.t < 0) upBanner.t = 0;   // never shoot before it says who is up
+    upBanner = null;
     updatePull(p);
     return;
   }
+  // Flight taps belong to the active cat, even over a portrait or a hidden toy.
+  if (phase === 'flying' && !powerUsed) { usePower(); return; }
   if (grabFlag(p)) return;
   if (laser && Math.hypot(p.x - laser.x, p.y - laser.y) < 55) { catchLaser(); return; }
   if (eggTap(p)) return;
@@ -1560,7 +1569,7 @@ canvas.addEventListener('pointerdown', e => {
     const spots = queueSpots(), i = spots.findIndex(q => Math.hypot(p.x - q.x, p.y - q.y) < q.r + 10);
     if (i >= 0) { duelFx('pet', { i }); petCat(i, spots[i]); petHold = { who: i, t: 0 }; return; }
   }
-  if (phase === 'flying') { usePower(); return; }
+  if (phase === 'flying') return;
   if (grabMug(e, p)) return;
   // anywhere else: drag the background to look around
   introTimer = 0;
@@ -2494,27 +2503,6 @@ function snappedBands() {
   ctx.lineCap = 'butt';
 }
 
-function drawTrajectory() {
-  const v0 = launchVel(current, pull);
-  let x = SLING.x + pull.x, y = SLING.y + pull.y, vx = v0.x, vy = v0.y;
-  const fa = 1 - (CATS[current].frictionAir || 0.004);
-  let warped = false;
-  for (let i = 1; i <= 70; i++) {
-    if (!warped) {
-      const q = portals.find(o => Math.hypot(x - o.x, y - o.y) < PORTAL_R * 0.8);
-      if (q) { x = portals[q.link].x; y = portals[q.link].y; warped = true; }
-    }
-    const z = inBubble(x, y);
-    if (z) { vx *= 0.996; vy *= 0.996; }
-    vx *= fa; vy = vy * fa + (z ? 0 : GRAV_STEP); x += vx; y += vy;
-    if (y > GROUND) break;
-    if (i % 4 === 0) {
-      ctx.fillStyle = `rgba(255,255,255,${0.95 - i / 90})`; ctx.strokeStyle = `rgba(60,70,90,${0.5 - i / 160})`; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(x, y, 6 - i / 20, 0, 7); ctx.fill(); ctx.stroke();
-    }
-  }
-}
-
 function drawBubbles() {
   for (const z of bubbles) {
     const gr = ctx.createRadialGradient(z.x - z.r * 0.3, z.y - z.r * 0.3, z.r * 0.1, z.x, z.y, z.r);
@@ -2737,6 +2725,14 @@ function nightLights() {
   if (state !== 'outro') for (const d of devices) {
     L.push({kind:'round',x:d.x,y:d.y,r:245,rgb:'75,199,255',cut:.88,glow:.12});
     if (d.type==='fuse') L.push({kind:'round',x:d.tx,y:d.ty,r:202,rgb:'255,190,85',cut:.68,glow:.12});
+  }
+  if (state === 'play') {
+    for (const c of flying) if (!c.game.done) L.push({kind:'round',...c.position,r:212,rgb:'255,226,172',cut:.84,glow:.08});
+    // A rim of light for the sling and the two airborne targets in Midnight Express.
+    if (phase === 'aim') L.push({kind:'round',x:SLING.x,y:SLING.y,r:320,rgb:'158,168,255',cut:.80,glow:.05});
+    if (LEVELS[levelIdx].goggles && !LEVELS[levelIdx].mech) {
+      for (const b of bodies()) if (b.game?.kind==='coon') L.push({kind:'round',...b.position,r:175,rgb:'126,242,210',cut:.54,glow:.05});
+    }
   }
   // the windows give off just a soft cool glow (no beams)
   for (const w of WINDOWS) { const x = cam.x * (1 - FAR_P) + w.wx; if (x + w.ww > KITCHEN.x) continue; L.push({ kind: 'round', x: x + w.ww / 2, y: w.wy + w.wh * 0.6, r: 330, rgb: '150,180,255', cut: 0.35, glow: 0.05 }); }
@@ -3054,7 +3050,6 @@ function drawWorld() {
   }
 
   if (loaded) {
-    if (dragging && !bandSnapped) drawTrajectory();
     const hop = dragging ? 0 : chatterHop(0);
     // her face: scared when the band creaks or snaps, fiercer the further she's pulled, else her chatter face
     const face = bandSnapped || snapStrain > 0 || strain > 0.5 ? { mood: 'scared' }
@@ -3065,6 +3060,7 @@ function drawWorld() {
   }
   ctx.save(); ctx.translate(sj.x, sj.y); drawSlingFront(); ctx.restore();
   if (isNight()) drawNight();
+  if (loaded && dragging && !bandSnapped) drawTrajectory();
 
   for (const p of particles) {
     const a = p.life / p.max;
@@ -3107,7 +3103,8 @@ function drawWorld() {
 // ---------------------------------------------------------------- HUD + screens (UI space: 900 tall, UW wide)
 
 function drawHUD() {
-  drawGateMonitor();
+  if (state === 'play' && dragging && current && !bandSnapped && Math.hypot(pull.x,pull.y)>25) drawAimWindow();
+  else drawGateMonitor();
   mechMeter();
   if (duel) { duelHUD(); drawUpBanner(); return; }
   text('Score ' + score.toLocaleString(), 36, 46, 40, '#fff', { align: 'left', stroke: '#2a1a4a', strokeW: 8 });
@@ -3127,8 +3124,7 @@ function drawHUD() {
     if (panIdle < 100 || panning) hint = 'Looking around...';
     if (introTimer > 0) hint = null;   // the camera is still on the fort: don't cover the level's tip until it swings back
   } else if (state === 'play' && phase === 'aim' && dragging && current === 'cece') {
-    const d = Math.hypot(pull.x, pull.y);
-    hint = bandSnapped ? 'Oops! Let go and watch her plop...' : snapStrain > 0 ? "It's creaking! Ease off!" : d > SNAP_PULL * 0.85 ? 'Easy... she\'s really heavy!' : null;
+    if (bandSnapped) hint = 'Snap! Let go to roll.';
   } else if (state === 'play' && phase === 'flying' && !powerUsed && flying[0] && !flying[0].game.done) {
     hint = flying[0].game.snapped ? "We're gonna need a bigger slingshot!" : null;
   }
@@ -3146,7 +3142,21 @@ function drawHUD() {
 // the Easter egg badge: pops in with an overshoot, sunburst behind, fades out
 function drawEggBanner() {
   if (!eggBanner || (state !== 'play' && state !== 'won')) return;
-  const t = eggBanner.t, cy = upBanner && upBanner.t >= 0 ? 700 : 370;
+  const t = eggBanner.t;
+  if (phase === 'flying' || dragging) {
+    // Don't hide a rope cut or a power tap behind the collectible celebration.
+    if (dragging) return;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, (EGG_LEN-t)/18);
+    const label = eggBanner.title + (eggBanner.pts ? '  +' + eggBanner.pts : '');
+    ctx.font = '700 32px ' + FONT;
+    const w = ctx.measureText(label).width + 70;
+    steelPanel(32,124,w,60,26,'#251a42eb','#ffbc59',3);
+    text(label,32+w/2,154,32,'#ffdc67');
+    ctx.restore();
+    return;
+  }
+  const cy = upBanner && upBanner.t >= 0 ? 700 : 370;
   const sc = t < 8 ? 0.3 + 0.9 * t / 8 : t < 14 ? 1.2 - 0.2 * (t - 8) / 6 : 1;
   ctx.save();
   ctx.globalAlpha = t > EGG_LEN - 20 ? (EGG_LEN - t) / 20 : 1;
@@ -3166,7 +3176,7 @@ function drawEggBanner() {
 }
 
 function drawUpBanner() {
-  if (!upBanner || upBanner.t < 0 || state !== 'play') return;
+  if (!upBanner || upBanner.t < 0 || state !== 'play' || dragging || phase !== 'aim') return;
   const t = upBanner.t, type = upBanner.type, far = UW + 400;
   let off;
   if (t < BANNER_IN) off = -Math.pow(1 - t / BANNER_IN, 3) * far;                    // ease in from the left

@@ -8,7 +8,7 @@ function workshopLevels() {
   const turbo = (lv, x) => device(lv, 'turbo', x, 802);
   const fan = (lv, x) => device(lv, 'fan', x, 800);
   const bumper = (lv, x, y, vx, vy) => device(lv, 'bumper', x, y, {vx, vy});
-  const gate = (lv, x, y, h, offset = 0) => device(lv, 'gate', x, y, {h, offset});
+  const gate = (lv, x, y, h, offset = 0, redFrames = 64) => device(lv, 'gate', x, y, {h, offset, redFrames});
   // The glass fuses are sensors. Each one triggers a blast at the other end of its cable.
   function fuse(lv, x, y, tx, ty, color = '#ff557f') {
     device(lv, 'fuse', x, y, {tx:tx + FORT_X, ty, color});
@@ -65,7 +65,7 @@ function workshopLevels() {
       turbo(lv, 622);
     }),
     stage('Laser Laundry', C, lv => {
-      turbo(lv, 665); gate(lv, 947, 625, 380);
+      turbo(lv, 665); gate(lv, 947, 625, 380, 0, 48);
       pins(lv, 1050, 4); catnip(lv,1300,GROUND);
       const top = fort(lv, 1418,GROUND,'wood',true);
       coon(lv,1418,top); mug(lv,1484,top);
@@ -79,7 +79,8 @@ function workshopLevels() {
     stage('Warp Speed', C, lv => {
       loot(lv, 947, 596, 'goldfish'); turbo(lv, 575); portal(lv, 810, 754, 1140, 469);
       shelf(lv, 947, 596, 130);
-      pins(lv,895,3);
+      // A low split can clear the portal and catch a ride under the shelf.
+      book(lv,895,96); turbo(lv,1020);
       const top = fort(lv, 1390, shelf(lv,1390,627,234), 'wood');
       coon(lv,1390,top); catnip(lv,1330,top);
       robovac(lv, 1200, 1530);
@@ -137,6 +138,7 @@ function workshopLevels() {
 
 let devices = [];
 function installWorkshop(lv) {
+  aimTrace = null;
   devices = lv.devices;
   if (LEVELS[levelIdx].mech) {
     const boss = bodies().find(b=>b.game?.boss);
@@ -158,11 +160,12 @@ function installWorkshop(lv) {
   }
 }
 
-// A gate alternates every second. The countdown lamps show how long the current phase lasts.
+// A gate cycles every 144 frames. The countdown lamps show how long the current phase lasts.
 let gateClockOffset = 0;
-const gatePhase = d => (frame + gateClockOffset + d.offset) % 144;
-function runWorkshop() {
-  for (const d of devices) {
+const gatePhase = (d, ahead=0) => (frame + gateClockOffset + d.offset + ahead) % 144;
+const gateClosed = (d, ahead=0) => gatePhase(d,ahead)<d.redFrames;
+function runWorkshop(ghost, crossings, flightFrame) {
+  if (!ghost) for (const d of devices) {
     if (d.flash > 0) d.flash--;
     if (d.type === 'crane' && !d.ball.game.on) {
       // A locked hoist. The network snapshot already packs the 'on' bit.
@@ -171,16 +174,17 @@ function runWorkshop() {
       Sleeping.set(d.ball,true);
     }
   }
-  for (const c of flying) {
+  for (const c of ghost ? [ghost] : flying) {
     const g = c.game, p = c.position;
     if (g.dead || g.done) continue;
     if (g.rocket > 0) {
       g.rocket--;
       if (c.velocity.x > 1) Body.setVelocity(c,{x:24,y:c.velocity.y});
-      if (frame%2 === 0) particles.push({type:'star',x:p.x-g.r,y:p.y+rand(-20,20),vx:-5,vy:rand(-1,1),s:rand(4,11),rot:0,vr:.15,color:pick(['#ff813b','#fff69e']),life:16,max:16});
+      if (!ghost && frame%2 === 0) particles.push({type:'star',x:p.x-g.r,y:p.y+rand(-20,20),vx:-5,vy:rand(-1,1),s:rand(4,11),rot:0,vr:.15,color:pick(['#ff813b','#fff69e']),life:16,max:16});
     }
     for (const d of devices) {
       const dx = p.x-d.x, dy = p.y-d.y;
+      if (ghost && (d.type==='crane' || d.type==='fuse')) continue;
       if (d.type === 'crane') {
         if (!d.ball.game.on && Math.abs(dx)<g.r+6 && p.y>285 && dy < -38) {
           d.ball.game.on=true; Sleeping.set(d.ball,false);
@@ -189,12 +193,21 @@ function runWorkshop() {
         continue;
       }
       if (d.type === 'fan') {
-        if (Math.abs(dx)<94 && dy<0 && dy>-403)
-          Body.setVelocity(c,{x:c.velocity.x,y:Math.max(-15,c.velocity.y-(g.type === 'cece' ? .85 : 1.95))});
+        if (Math.abs(dx)<94 && dy<0 && dy>-403) {
+          // Heavy CeCe skims the draft. A slow cat gets a push out of the column.
+          g.windTicks=(g.windTicks||0)+1;
+          const heavy=g.type==='cece';
+          const vx=heavy ? Math.max(10,c.velocity.x) :
+            (g.windTicks>15 && Math.abs(c.velocity.x)<5 ? 5 : c.velocity.x);
+          const vy=heavy ? Math.max(-2.8,c.velocity.y-.46) : Math.max(-15,c.velocity.y-1.95);
+          Body.setVelocity(c,{x:vx,y:vy});
+        } else g.windTicks=0;
         continue;
       }
       if (d.type === 'fuse') {
-        if (d.body.game.dead || Math.hypot(dx,dy)>g.r+33) continue;
+        // The expanding head-shake ring can trip a pair of nearby switches.
+        const reach=g.shake===42 ? 210 : g.r+33;
+        if (d.body.game.dead || Math.hypot(dx,dy)>reach) continue;
         kill(d.body); d.flash = 23;
         if(LEVELS[levelIdx].mech && !devices.some(o=>o.type==='fuse'&&!o.body.game.dead)) {
           for(const b of bodies()) if(b.game?.kind==='coon'){
@@ -223,19 +236,22 @@ function runWorkshop() {
       if (!touch) { g.contacts.delete(d); continue; }
       if (g.contacts.has(d)) continue;
       g.contacts.add(d);
-      if (d.type==='gate' && gatePhase(d)>=64) continue;
-      d.flash=14;
-      sparkle(p,8);
+      if (d.type==='gate') {
+        if (ghost) { crossings.push({gate:d,at:flightFrame}); continue; }
+        if (!gateClosed(d)) continue;
+      }
+      if (!ghost) { d.flash=14; sparkle(p,8); }
       if (d.type==='turbo') {
         g.rocket=38;
         Body.setVelocity(c,{x:24,y:-1.6});
         Body.setAngularVelocity(c, g.type === 'cece' ? .35 : 0);
-        sfx.tone('sawtooth',100,860,.35,.075);
+        if (!ghost) sfx.tone('sawtooth',100,860,.35,.075);
       } else if (d.type==='bumper') {
         g.rocket=0;
-        Body.setVelocity(c,{x:d.vx,y:d.vy}); sfx.ding();
+        Body.setVelocity(c,{x:d.vx,y:d.vy}); if (!ghost) sfx.ding();
       } else {
         g.rocket=0;
+        popups.push({x:d.x,y:Math.max(360,p.y-80),text:'Deflected!',life:52,big:true});
         Body.setVelocity(c,{x:-5,y:-8});
         sfx.tone('square',750,85,.23,.07);
       }
@@ -284,13 +300,13 @@ function fuseFace(d) {
   for(const [a,b] of [[2,-19],[-13,2],[-2,2],[-6,17],[13,-6],[2,-6],[6,-19]])ctx.lineTo(a,b);
   ctx.closePath();ctx.strokeStyle=iron;ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='#fff';ctx.fill();
 }
-function gateLights(d,x,y,w) {
-  const phase=gatePhase(d), on=phase<64;
-  const remaining=on?1-phase/64:(144-phase)/80;
+function gateLights(d,x,y,w,ahead=0) {
+  const phase=gatePhase(d,ahead), on=gateClosed(d,ahead);
+  const remaining=on?1-phase/d.redFrames:(144-phase)/(144-d.redFrames);
   steelPanel(x-w/2,y-10,w,20,8,'#484560',iron,3);
   for(let i=0;i<6;i++)steelPanel(x-w/2+5+(w-8)*i/6,y-5,(w-8)/6-2,10,2,i/6<remaining?(on?'#ff4567':'#6effc8'):'#181935',null);
 }
-function drawWorkshop() {
+function drawWorkshop(crossings) {
   if(LEVELS[levelIdx].mech) {
     const boss=bodies().find(b=>b.game?.boss&&!b.game.dead);
     if(boss)drawMech(boss);
@@ -346,7 +362,8 @@ function drawWorkshop() {
       }
       ctx.rotate(Math.atan2(d.vy,d.vx));chev(-6,0,13,'#ffb01e');chev(6,0,13,'white');
     } else if(d.type==='gate'){
-      const h=d.h/2, on=gatePhase(d)<64;
+      const ahead=crossings?.find(hit=>hit.gate===d)?.at || 0;
+      const h=d.h/2, on=gateClosed(d,ahead);
       if(on){
         ctx.shadowColor='#ff1457';ctx.shadowBlur=18;
         cable('#ff2152',flash?25:11,0,-h,0,h);
@@ -359,7 +376,7 @@ function drawWorkshop() {
         steelPanel(-24,h*s-13,48,26,8,'#656785');
         steelPanel(-15,h*s-6,30,12,4,on?'#ff4962':'#6affd4',null);
       }
-      gateLights(d,0,-h-20,80);
+      gateLights(d,0,-h-20,80,ahead);
     } else if(d.type==='fuse') fuseFace(d);
     ctx.restore();
   }
@@ -760,5 +777,104 @@ function mechMeter(){
   steelPanel(-159,-30,318,60,24,'#2d2248','#c6a7ff',3);
   text('SHIELD',-83,0,28,'#fff');
   fuses.forEach((d,i)=>wheel(0+i*56,0,16,d.body.game.dead?'#60596d':d.color,'#fff',3));
+  ctx.restore();
+}
+
+// A single unpowered flight, stopped at the first solid hit. A private Matter
+// world keeps rolling friction, launch spin and floor bounces true to the shot.
+// Reuse the arc while holding still. Gate times are checked separately each frame.
+let aimTrace;
+function tracePull() {
+  if (aimTrace && aimTrace.world===engine && aimTrace.type===current &&
+      aimTrace.x===pull.x && aimTrace.y===pull.y) return aimTrace;
+  const points=[], crossings=[];
+  const sim=Engine.create({positionIterations:10,velocityIterations:8});
+  const cat=makeCat(current,SLING.x+pull.x,SLING.y+pull.y);
+  const solids=bodies().filter(b=>b.game && !b.isSensor && !b.game.dead);
+  Composite.add(sim.world,[makeFloor(),cat]);
+  Body.setVelocity(cat,launchVel(current,pull));
+  if(current==='cece')Body.setAngularVelocity(cat,-pull.x*.0012);
+  for(let i=0;i<155;i++){
+    const p=cat.position;
+    if(p.x<0||p.x>WORLD_W||i>12&&cat.speed<.35&&p.y>GROUND-cat.game.r-3)break;
+    points.push({x:p.x,y:p.y});
+    if(p.x>700 && Matter.Query.collides(cat,solids).length)break;
+    if(inBubble(p.x,p.y)){
+      Body.applyForce(cat,p,{x:0,y:-cat.mass*sim.gravity.scale});
+      Body.setVelocity(cat,Vector.mult(cat.velocity,.996));
+      Body.setAngularVelocity(cat,cat.angularVelocity*.98);
+    }
+    runWorkshop(cat,crossings,i+1);
+    updatePortals(cat);
+    Engine.update(sim,STEP);
+    if(cat.speed>MAX_SPEED)Body.setVelocity(cat,Vector.mult(cat.velocity,MAX_SPEED/cat.speed));
+    if(p.y>GROUND-cat.game.r-3)Body.setVelocity(cat,{x:cat.velocity.x*(CATS[current].rollDrag||.99),y:cat.velocity.y});
+  }
+  aimTrace={world:engine,type:current,x:pull.x,y:pull.y,points,crossings};
+  return aimTrace;
+}
+
+function arrival(trace) {
+  // Which gate would close on this flight if the player released right now?
+  return trace.crossings.find(hit=>gateClosed(hit.gate,hit.at));
+}
+function drawTrajectory(){
+  if(Math.hypot(pull.x,pull.y)<=25)return;
+  const trace=tracePull(), blocked=arrival(trace);
+  ctx.save();
+  for(let i=5;i<Math.min(76,blocked?.at||Infinity,trace.points.length);i+=4){
+    const p=trace.points[i];
+    ctx.globalAlpha=1-i/112;
+    wheel(p.x,p.y,6-i*.033,snapStrain?'#ff7061':'white','#403263',1.8);
+  }
+  ctx.restore();
+}
+
+function drawAimWindow() {
+  const trace=tracePull(), blocked=arrival(trace), warn=snapStrain>0;
+  const signal=warn||blocked?'#ff7681':trace.crossings.length?'#79ffd2':'#ffdc66';
+  const power=Math.round(100*Math.hypot(pull.x,pull.y)/(current==='cece'?SNAP_PULL:MAX_PULL));
+  const left=UW-730, top=120, w=692, h=267;
+  ctx.save();ctx.translate(left,top);
+  steelPanel(-6,-6,w+12,h+60,24,'#142146ee','#a1caf8',4);
+  ctx.save();rr(0,0,w,h,19);ctx.clip();
+  ctx.fillStyle=enamel('#152d5c','#21538b',0,h);ctx.fillRect(0,0,w,h);
+  for(let i=0;i<w;i+=37)cable('#88cdff22',2,i,0,i,h);
+  for(let i=0;i<h;i+=37)cable('#88cdff22',2,0,i,w,i);
+  // Live positions, including moving platforms. The dotted line is an estimate,
+  // since the target can move and a power tap changes the trajectory.
+  const z=.425, ox=720;
+  ctx.translate(-ox*z,h-18-GROUND*z);ctx.scale(z,z);
+  cable('#badeff',5,ox,GROUND,2500,GROUND);
+  drawBubbles(); drawPortals(); drawWorkshop(trace.crossings);
+  for(const s of swings)if(!s.cut)cable('#ffe9b3',5,s.ax,s.ay,s.basket.position.x,s.basket.position.y);
+  for(const b of bodies()){
+    const g=b.game;
+    if(!g || g.dead || b.position.x<ox-95)continue;
+    if(g.kind==='block')drawBlock(b);
+    if(g.kind==='balloon')drawBalloon(b);
+    if(g.kind==='coon')drawCoon(b.position.x,b.position.y,g.r*1.16,b.angle,g);
+  }
+  const stop=blocked?blocked.at-1:trace.points.length-1;
+  let prev=null;
+  for(let i=0;i<=stop;i++){
+    const p=trace.points[i];
+    if(!prev || Math.hypot(p.x-prev.x,p.y-prev.y)>36){
+      wheel(p.x,p.y,9,'white','#152146',3);
+      prev=p;
+    }
+  }
+  const last=trace.points[stop];
+  if(last){
+    wheel(last.x,last.y,22,signal,'#142146',5);
+    if(blocked)for(const s of [-1,1])cable('#262143',6,last.x-9,last.y+s*9,last.x+9,last.y-s*9);
+  }
+  ctx.restore();
+  const label=warn?'Ease off!':blocked?'Gate blocked':trace.crossings.length?'Gate clear':CATS[current].name;
+  text(label,18,h+26,35,signal,{align:'left'});
+  const bar=warn?1-snapStrain/SNAP_DELAY:Math.min(1,power/100);
+  steelPanel(247,h+18,300,15,7,'#49577c',null);
+  if(bar>.05)steelPanel(247,h+18,300*bar,15,7,signal,null);
+  text(warn?'SNAP!':power+'%',w-18,h+26,31,signal,{align:'right'});
   ctx.restore();
 }
