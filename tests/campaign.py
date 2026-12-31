@@ -28,7 +28,7 @@ def check(page):
     page.evaluate('''() => {
       sfx.on=false; music.on=false;
       startIntro();
-      for(let i=0;i<780;i++){step(); if(i%30===0) render();}
+      for(let i=0;i<INTRO_LEN;i++){step(); if(i%30===0) render();}
       if(state!=='play'||levelIdx!==0) throw Error("Opening transition");
     }''')
     for level, shots in enumerate(SHOTS, 1):

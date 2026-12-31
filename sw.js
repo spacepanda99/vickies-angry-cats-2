@@ -1,6 +1,6 @@
 // Scope all keys to the sequel. Other games also live on spacepanda99.github.io.
 const ROOT = self.registration.scope;
-const CACHE = 'angry-cats2-v201';
+const CACHE = 'angry-cats2-v202';
 const CORE = ['index.html', 'updates.js', 'game.js', 'sequel.js', 'backdrop.js', 'duel.js', 'matter.min.js', 'manifest.json', 'fonts/fonts.css'];
 const FILES = [...CORE, 'icon-192.png', 'icon-512.png', 'music-menu.ogg', 'music-game.ogg', 'jingle-win.ogg', 'jingle-lose.ogg',
   'fonts/Fredoka-500.woff2','fonts/Fredoka-700.woff2','fonts/LuckiestGuy-400.woff2','fonts/Bangers-400.woff2','fonts/Chewy-400.woff2','fonts/DancingScript-700.woff2'];

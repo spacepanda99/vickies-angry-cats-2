@@ -17,7 +17,7 @@ const POWER = 0.18;                        // launch speed per unit of pull
 const STEP = 1000 / 60;
 const GRAV_STEP = 0.001 * STEP * STEP;     // Matter's per-step gravity at gravity.y = 1
 const MAX_SPEED = 26;                      // keeps fast cats from passing through thin blocks
-const GAME_VERSION = 201;                   // bump with each release (matches the sw.js cache name)
+const GAME_VERSION = 202;                   // bump with each release (matches the sw.js cache name)
 const FONT = "Fredoka, 'Trebuchet MS', 'Segoe UI', sans-serif";
 
 const canvas = document.getElementById('game');
@@ -389,6 +389,16 @@ const music = {
   update() {
     if (!sfx.ac) return;
     this.ensure();
+    // Fade the score before the morning cut. Keep the entire sneak silent.
+    if (state === 'intro' && intro.t >= (MORNING_AT - .7) * 60) {
+      if (this.current) {
+        const now = sfx.ac.currentTime;
+        this.current.g.gain.setTargetAtTime(0, now, .085);
+        this.current.src.stop(now + .6);
+        this.current = null;
+      }
+      return;
+    }
     const want = state === 'intro' ? 'cutIntro' : state === 'outro' ? 'cutOutro' : state === 'menu' || state === 'levels' || state === 'duel' ? 'menu' : levelTrack();
     this.load(want);
     if (this.buffers[want]) this.load(want === 'menu' ? levelTrack() : 'menu');
@@ -2181,8 +2191,8 @@ function drawCoon(x, y, r, ang, g) {
       continue;
     }
     ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex, ey, r * 0.13, 0, 7); ctx.fill();
-    const look = g && g.act === 'yarn' ? Math.sin((frame + g.blink) * 0.06) * r * 0.05 : -r * 0.05;
-    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(ex + look, ey + r * 0.01, r * 0.07, 0, 7); ctx.fill();
+    const look = g?.look != null ? g.look * r * .05 : g && g.act === 'yarn' ? Math.sin((frame + g.blink) * 0.06) * r * 0.05 : -r * 0.05;
+    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(ex + look, ey + r * (g?.lookY ? .05 * g.lookY : .01), r * 0.07, 0, 7); ctx.fill();
   }
   if (g && g.goggles && !g.blind) {
     // night-vision goggles: two dark green lenses over the eyes, joined by a bridge
@@ -3507,11 +3517,11 @@ function drawLevels() {
 }
 
 // ---------------------------------------------------------------- opening cut scene
-const INTRO_LEN = 13 * 60;
+const INTRO_LEN = 19 * 60;
 let intro = null;                                   // { t } in frames while it plays
 function startIntro() {
   intro = { t: 0 }; state = 'intro';
-  PORTRAITS_NOW = PORTRAIT_LEVELS[0]; setBackdropTime(1, PORTRAITS_NOW.join());
+  PORTRAITS_NOW = PORTRAIT_LEVELS[0]; setBackdropTime(0, PORTRAITS_NOW.join());
 }
 // The first time anyone plays, the cut scene leads straight into level 1. After that, PLAY goes to the level picker.
 const FIRST_KEY = 'vickiesAngryCats2.introSeen';
@@ -3634,9 +3644,7 @@ function render() {
   ctx.fillStyle = '#120d22'; ctx.fillRect(0, 0, canvas.width, canvas.height);
   if (state === 'intro' || state === 'outro') {
     ctx.setTransform(worldScale, 0, 0, worldScale, 0, -CAM_TOP * worldScale);
-    drawBackdrop(0);
-    if (state === 'intro') drawIntroScene();
-    else { nightWindows(); drawNightLights(); drawOutroScene(); drawNight(); }
+    if (state === 'outro') { drawBackdrop(0); nightWindows(); drawNightLights(); drawOutroScene(); drawNight(); }
     setUI();
     centred(state === 'intro' ? drawIntroUI : drawOutroUI);
   } else if (state === 'menu' || state === 'levels' || state === 'duel') {
