@@ -125,8 +125,8 @@ def check(page):
             errors.append(f'Level {level} {result}')
         if level in (2,10,16) and result[2] != 3:
             errors.append(f'Missing triple on {level}')
-    # Follow the actual level 16 win through the fake ending, radio scene and
-    # title card. Also check skipping during the reveal on a wide phone.
+    # Follow the actual level 16 win through the ending to the
+    # winner card. Also check skipping on a wide phone.
     page.evaluate("""() => {
       if(state!=='outro' || !bestStars[15]) throw Error('Missing victory');
       while(state==='outro' && outro.t<OUTRO_LEN) {
@@ -139,9 +139,12 @@ def check(page):
     page.set_viewport_size({'width':896,'height':414})
     page.evaluate("""() => {
       resize(); startOutro();
-      for(let i=0;i<(CLOSET_AT+5.4)*60;i++)step();
+      for(let i=0;i<60;i++)step();
       render();
     }""")
+    page.mouse.click(830, 389)
+    page.evaluate("step(); if(!outro || outro.t<END_CARD*60) throw Error('Skip must land on the winner card'); for(let i=0;i<90;i++)step(); render()")
+    page.screenshot(path='/tmp/claude-0/s/232458722187/scratchpad/winner.png')
     page.mouse.click(830, 389)
     assert page.evaluate("state==='levels' && !!finale && !outro && !!bestStars[15]")
     page.set_viewport_size(original_size)

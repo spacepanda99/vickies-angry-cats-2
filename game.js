@@ -16,7 +16,7 @@ const SNAP_PULL = 124;                     // CeCe is heavy: pull her right to t
 const POWER = 0.18;                        // launch speed per unit of pull
 const STEP = 1000 / 60;
 const MAX_SPEED = 26;                      // keeps fast cats from passing through thin blocks
-const GAME_VERSION = 206;                   // bump with each release (matches the sw.js cache name)
+const GAME_VERSION = 207;                   // bump with each release (matches the sw.js cache name)
 const FONT = "Fredoka, 'Trebuchet MS', 'Segoe UI', sans-serif";
 
 const canvas = document.getElementById('game');
@@ -388,7 +388,7 @@ const music = {
   update() {
     if (!sfx.ac) return;
     this.ensure();
-    // Leave the morning sneak and the post-credits radio exchange quiet.
+    // Leave the morning sneak quiet, and let the winner card have its own jingle.
     if ((state === 'intro' && intro.t >= (MORNING_AT - .7) * 60) ||
         (state === 'outro' && outro.t >= END_CARD * 60)) {
       if (this.current) {
@@ -1537,7 +1537,7 @@ canvas.addEventListener('pointerdown', e => {
   sfx.init(); music.resume();
   const u = toUI(e);
   if (state === 'intro') { if (intro && intro.t > 20) endIntro(); return; }
-  if (state === 'outro') { if (outro && outro.t > 20) endOutro(); return; }
+  if (state === 'outro') { if (outro) tapOutro(); return; }
   if (state === 'menu') menuPointer = { ...u, f: frame };
   for (let i = uiButtons.length - 1; i >= 0; i--) {
     const b = uiButtons[i];
@@ -3507,7 +3507,7 @@ function drawLevels() {
   if (finale) {
     // the finale ribbon: pops in
     finale.t++;
-    const k = Math.min(1, finale.t / 14), pop = 1 + 0.12 * Math.sin(k * Math.PI) * (1 - k), msg = 'You wrecked every last raccoon machine!';
+    const k = Math.min(1, finale.t / 14), pop = 1 + 0.12 * Math.sin(k * Math.PI) * (1 - k), msg = 'WINNER! You beat the whole game!';
     ctx.save(); ctx.translate(W / 2, 222); ctx.scale(pop * k, pop * k);
     ctx.font = `700 42px ${FONT}`;
     const bw = ctx.measureText(msg).width + 130;

@@ -881,9 +881,9 @@ function drawAimWindow() {
   ctx.restore();
 }
 
-// Closing cartoon. Only two of the three intruders come back out.
-const BIN_AT=3.3, PARTY_AT=6.8, END_CARD=10.6, CLOSET_AT=12.3, REPLY_AT=18.7, TEASER_AT=21.6;
-const OUTRO_LEN=24*60;
+// Closing cartoon. It ends on the winner card.
+const BIN_AT=3.3, PARTY_AT=6.8, END_CARD=10.6;
+const OUTRO_LEN=(END_CARD+15)*60;   // the winner card stays until a tap, or 15 seconds
 
 function victoryWindow(t) {
   for(const [type,x,r,delay] of [['baby',165,58,1.62],['cleo',488,62,1.72],['cece',317,93,.77]]) {
@@ -929,28 +929,6 @@ function ejectBandits(t) {
   }
 }
 
-function radioProp(x,y,angle,live) {
-  ctx.save();ctx.translate(x,y);ctx.rotate(angle);
-  steelPanel(-39,-145,14,109,7,'#45405e',iron,5);
-  steelPanel(12,-81,25,30,5,'#c6553d',iron,5);
-  steelPanel(-54,-67,108,155,17,'#ffad34',iron,7);
-  steelPanel(-41,-53,82,54,9,'#3b3950');
-  for(let i=0;i<3;i++)cable('#9495ad',5,-28,-41+i*13,28,-41+i*13);
-  steelPanel(-40,14,80,28,6,'#294754');
-  for(let i=0;i<8;i++){
-    const h=live?5+13*Math.abs(Math.sin(frame*.29+i*2)):3;
-    cable('#88ffcd',5,i*9-32,36,i*9-32,36-h);
-  }
-  ctx.shadowBlur=live?20:0;ctx.shadowColor='#ff2600';
-  wheel(-21,62,10,live?'#ff4338':'#783c33',iron,3);ctx.shadowBlur=0;
-  cable(iron,5,1,62,34,62);
-  if(live)for(let j=0;j<3;j++){
-    ctx.beginPath();ctx.arc(-32,-141,28+j*17+4*Math.sin(frame*.6),-2.6,-.52);
-    ctx.strokeStyle='#ffdf67';ctx.lineWidth=6;ctx.stroke();
-  }
-  ctx.restore();
-}
-
 function alleyPartner(x,y,i,t,reply,grin) {
   ctx.save();ctx.translate(x,y);ctx.rotate((i ? -.14 : .14)*(1-grin)+.05*Math.sin(t*5));
   const r=i?152:139;
@@ -988,18 +966,15 @@ function getawayBin(x,y,open) {
   cable('#c2deea',6,-430,-23,-3,-23);ctx.restore();ctx.restore();
 }
 
-function backAlley(t,reply=false) {
-  const grin=reply?beat(t,1.05,1.55):0;
+function backAlley(t) {
   ctx.save();ctx.fillStyle=enamel('#121338','#5d5189',0,715);ctx.fillRect(-1800,-1400,5200,4000);
   for(let j=0;j<60;j++)starShape(j*157%2000-180,j*67%231,2+j%4,'#fffcda');
   wheel(1350,127,80,'#fff6ca',null);
   for(let j=-11;j<25;j++)steelPanel(j*146,191+18*Math.sin(j*7),145,581,21,j%2?'#413657':'#483d64','#211d42',6);
   ctx.fillStyle='#25223e';ctx.fillRect(-1800,746,5200,1500);
-  const zoom=reply?1+.19*beat(t,0,2.4):1;
-  ctx.translate(800,450);ctx.scale(zoom,zoom);ctx.translate(-800,-450);
-  const nod=reply?0:Math.sin(Math.PI*beat(t,.65,1.04))*30;
+  const nod=Math.sin(Math.PI*beat(t,.65,1.04))*30;
   for(const i of [0,1]){
-    const x=i?764:385, y=(i?370:404)+nod-32*grin+6*Math.sin(6*t+i);
+    const x=i?764:385, y=(i?370:404)+nod+6*Math.sin(6*t+i);
     const side=i?1:-1;
     for(let j=0;j<16;j++){
       const k=j/15;
@@ -1011,41 +986,32 @@ function backAlley(t,reply=false) {
     }
     wheel(x,588,119,'#777e8b','#323343',7);wheel(x,609,82,'#e0d7cb',null);
     coonArm(x+side*93,536,x+side*130,626,48);
-    alleyPartner(x,y,i,t,reply,grin);
-    if(!reply)for(let j=0;j<3;j++){
+    alleyPartner(x,y,i,t,false,0);
+    for(let j=0;j<3;j++){
       const a=5*t+2.094*j;
       starShape(x+138*Math.sin(a),y-(i?264:186)+23*Math.cos(a),19,'#ffd436','#8e4d32');
     }
   }
-  if(!reply) {
-    const lift=beat(t,.96,1.29), u=Math.max(0,Math.min(1,(t-1.29)/1.21));
-    const x=544+686*(1-(1-u)**2), y=614-71*lift+292*u*u-322*4*u*(1-u);
-    const toss=beat(t,1.14,1.4),drop=beat(t,1.58,2.05);
-    for(const i of [0,1]){
-      const px=i?680:470;
-      coonArm(px,548,px+134*toss-161*drop,607-71*lift-111*toss+210*drop,46);
-    }
-    if(u<1)for(let j=0;j<6;j++){
-      ctx.save();ctx.translate(x+(j-3)*10*u,y-j*6-38*u*Math.sin(j*3));ctx.rotate(-.08+u*(j*.23-1.44));
-      const size=.48-.2*u;
-      ctx.scale(size,size);
-      if(j===5)planSheet(0,.6);
-      else steelPanel(-444,-191,888,382,9,j%2?'#4da1ee':'#bcdeff','#204984',6);
-      ctx.restore();
-    }
-    if(!u)for(const px of [361,739])coonPaw(px,610-71*lift,200);
-  } else {
-    const up=beat(t,0,.52);
-    coonArm(685,548,598,644-132*up,45);
-    radioProp(578,609-128*up,-.18,t<1.12);
-    coonPaw(612,638-128*up,174);
-    if(t>1.65)starShape(822,418,24*Math.sin(Math.PI*beat(t,1.65,2.12)),'#fffec9');
+  const lift=beat(t,.96,1.29), u=Math.max(0,Math.min(1,(t-1.29)/1.21));
+  const x=544+686*(1-(1-u)**2), y=614-71*lift+292*u*u-322*4*u*(1-u);
+  const toss=beat(t,1.14,1.4),drop=beat(t,1.58,2.05);
+  for(const i of [0,1]){
+    const px=i?680:470;
+    coonArm(px,548,px+134*toss-161*drop,607-71*lift-111*toss+210*drop,46);
   }
-  const open=reply?0:beat(t,.82,1.33)-beat(t,2.46,2.72)+.1*Math.sin(Math.PI*beat(t,2.72,2.94));
+  if(u<1)for(let j=0;j<6;j++){
+    ctx.save();ctx.translate(x+(j-3)*10*u,y-j*6-38*u*Math.sin(j*3));ctx.rotate(-.08+u*(j*.23-1.44));
+    const size=.48-.2*u;
+    ctx.scale(size,size);
+    if(j===5)planSheet(0,.6);
+    else steelPanel(-444,-191,888,382,9,j%2?'#4da1ee':'#bcdeff','#204984',6);
+    ctx.restore();
+  }
+  if(!u)for(const px of [361,739])coonPaw(px,610-71*lift,200);
+  const open=beat(t,.82,1.33)-beat(t,2.46,2.72)+.1*Math.sin(Math.PI*beat(t,2.72,2.94));
   getawayBin(1241,504,open);
   getawayBin(76,625,0);
-  if(reply)getawayBin(522,743,0);
-  if(!reply && t>2.69 && t<3.24){
+  if(t>2.69 && t<3.24){
     const b=beat(t,2.69,3.24);
     ctx.globalAlpha=1-b*b;
     text('CLUNK!',1215,328-75*b,87,'#ffdb5d',{font:'Bangers',weight:400,stroke:iron,strokeW:14});
@@ -1053,8 +1019,7 @@ function backAlley(t,reply=false) {
   ctx.restore();
 }
 
-// One continuous room. After the false ending the camera leaves the cushion
-// behind and pushes in on the sliding closet door across the room.
+// The living room where the cats celebrate.
 function moonRoom(t) {
   ctx.fillStyle=enamel('#242451','#726695',0,675);ctx.fillRect(-1500,-1800,5700,4400);
   for(let x=-1200;x<3480;x+=95)cable('#fff2fa0b',35,x,0,x,670);
@@ -1129,77 +1094,22 @@ function victoryLap(t) {
   for(let i=0;i<3;i++)cable('#ffe4aeaa',5,x+193,765+i*23,x+236+35*Math.cos(i+t*7),765+i*23);
 }
 
-function sleeperAgent(t) {
-  const pan=beat(t,1.12,3.53), push=beat(t,2.54,5.43);
-  const zoom=1+.75*push;
-  ctx.save();ctx.translate(800,450);ctx.scale(zoom,zoom);ctx.translate(-800-1250*pan,-480+57*push);
-  moonRoom(t);
-  steelPanel(365,675,877,140,70,'#79478c','#362749',9);
-  steelPanel(376,647,855,123,61,'#cca1d8','#8d609d',6);
-  for(const [type,x,y,r,i] of [['cece',806,515,186,1],['baby',560,608,122,0],['cleo',1048,600,131,2]])nap(type,x,y,r,t,i);
-  menuLoot('yarn',394,772,.57,3.3);
-  ctx.fillStyle='#10184659';ctx.fillRect(-1200,-850,4900,2300);
-  // The opening is a real clip. First only eyes, then the hat, mask and radio.
-  const gap=116*beat(t,3.2,3.88)+121*beat(t,4.27,4.91);
-  steelPanel(1653,-55,876,789,16,'#756895','#211a3c',9);
-  steelPanel(1674,-39,834,742,7,'#0a091b',iron,8);
-  ctx.save();ctx.beginPath();ctx.rect(1680,0,826,689);ctx.clip();
-  const cx=2030+26*beat(t,4.34,4.87), cy=387+Math.sin(t*6)*2;
-  const glance=-1+2*beat(t,3.85,4.04)-2*beat(t,4.16,4.32)+1.4*beat(t,4.65,5.06);
-  if(t>3.5){
-    ctx.save();ctx.globalAlpha=beat(t,4.27,4.9);
-    wheel(cx,558,108,'#555364',iron,5);wheel(cx,550,78,'#9693a5',null);
-    drawCoon(cx,cy,122,-.04,{hp:30,maxHp:30,blink:42,look:glance});
-    ctx.restore();
-    if(t<4.9)for(const s of [-1,1]){
-      const ex=cx+s*41;
-      ctx.save();ctx.globalAlpha=1-beat(t,4.27,4.89);
-      const blink=1-.97*Math.sin(Math.PI*beat(t,4.04,4.16));
-      ctx.translate(ex,cy-7);ctx.scale(1,blink);
-      wheel(0,0,16,'#fffeec',null);wheel(6*glance,0,9,iron,null);ctx.restore();
-    }
-  }
-  const left=1973, right=left+gap;
-  for(const x of [left-461,right]){
-    steelPanel(x,-11,461,711,3,enamel('#665785','#423964',0,690),'#2d2146',6);
-    for(let j=0;j<2;j++){
-      steelPanel(x+32,20+j*350,397,305,9,'#392e55','#8f82a8',4);
-      steelPanel(x+49,40+j*350,363,268,6,'#554871','#211c3f',4);
-    }
-  }
-  for(const x of [left-53,right+53])wheel(x,347,20,'#d29567','#33223f',6);
-  if(gap>10)for(let j=0;j<3;j++)wheel(right+4,416+16*j,10,'#9696a9','#28253c',3);
-  if(t>4.6){
-    const up=beat(t,4.65,5.16), live=t>5.15&&t<6.21;
-    const y=626-145*up;
-    if(live)wheel(cx-4,cy+54,5+7*Math.abs(Math.sin(t*22)),iron,null);
-    radioProp(2129,y,.35,live);
-    coonPaw(2168,y+35,155);
-  }
-  ctx.restore();
-  if(t>5.12&&t<6.29){
-    ctx.save();ctx.translate(1873,285);ctx.rotate(-.13);
-    text('Psst…',0,0,48+2*Math.sin(t*20),'#fff7d3',{font:'Bangers',weight:400,stroke:iron,strokeW:7});
-    ctx.restore();
-  }
-  ctx.restore();
-}
-
-function closingCard(t,teaser) {
-  ctx.fillStyle=teaser?'#090719':enamel('#302043','#14102a',10,864);
+function winnerCard(t) {
+  ctx.fillStyle=enamel('#302043','#14102a',10,864);
   ctx.fillRect(-1600,-1500,4800,3900);
   const k=beat(t,0,.29);
   if(!k)return;
-  ctx.save();ctx.translate(800,454);ctx.scale(k*(1.07-.07*k),k*(1.07-.07*k));
-  const label=teaser?'TO BE CONTINUED…':'THE END';
-  const font={font:'Luckiest Guy',weight:400,stroke:'#130f28',strokeW:22};
-  if(!teaser)for(let i=0;i<18;i++){
-    const a=i*Math.PI/9+t*.09;
-    starShape(570*Math.cos(a),249*Math.sin(a),11+8*Math.sin(i+5*t),'#ffce68');
-  }
-  ctx.rotate(-.035);
-  text(label,0,31,teaser?122:192,teaser?'#9d353f':'#b35832',font);
-  text(label,0,12,teaser?122:192,enamel('#fff9dc','#ffc22f',-91,60),{...font,strokeW:10});
+  // falling confetti
+  for(let i=0;i<70;i++)
+    starShape(i*233%1700-50+18*Math.sin(t*2+i),(i*131+t*(90+i%5*28))%980-40,6+i%4*3,
+      ['#ffce68','#ff7aa8','#7ee2d0','#a9b8ff'][i%4]);
+  ctx.save();ctx.translate(800,450);ctx.scale(k*(1.07-.07*k),k*(1.07-.07*k));
+  const font={font:'Luckiest Guy',weight:400,stroke:'#130f28',strokeW:18};
+  text('WINNER!',0,-242,190,enamel('#fff9dc','#ffc22f',-330,-150),font);
+  text('You beat the whole game!',0,-100,58,'#fff4d3',font);
+  for(const [type,x,y,r] of [['baby',-270,140,90],['cleo',270,135,98],['cece',0,110,138]])
+    drawCat(x,y+Math.sin(t*5+x)*7,r,x/2700,type,{mood:'happy'});
+  text('THE END',0,325,80,'#ffce68',font);
   ctx.restore();
 }
 function drawOutroUI() {
@@ -1208,35 +1118,29 @@ function drawOutroUI() {
   if(t<BIN_AT)nightRaid(t,true);
   else if(t<PARTY_AT)backAlley(t-BIN_AT);
   else if(t<END_CARD)victoryLap(t-PARTY_AT);
-  else if(t<CLOSET_AT)closingCard(t-END_CARD,false);
-  else if(t<REPLY_AT)sleeperAgent(t-CLOSET_AT);
-  else if(t<TEASER_AT)backAlley(t-REPLY_AT,true);
-  else closingCard(t-TEASER_AT,true);
-  const fade=Math.max(1-beat(t,0,.18),1-beat(Math.abs(t-PARTY_AT),0,.2),
-    1-beat(Math.abs(t-CLOSET_AT),0,.39),beat(t,OUTRO_LEN/60-.48,OUTRO_LEN/60));
+  else winnerCard(t-END_CARD);
+  const fade=Math.max(1-beat(t,0,.18),1-beat(Math.abs(t-PARTY_AT),0,.2));
   ctx.fillStyle='rgba(8,6,22,'+fade+')';ctx.fillRect(-1600,-1600,4800,4200);
-  text('Tap to skip',1558,852,27,'white',{stroke:iron,strokeW:6,align:'right'});
+  text(t<END_CARD?'Tap to skip':'Tap to finish',1558,872,27,'white',{stroke:iron,strokeW:6,align:'right'});
   ctx.restore();
+}
+
+// A tap during the cartoon jumps to the winner card; a tap on the card ends the game.
+function tapOutro() {
+  if(outro.t<END_CARD*60) { if(outro.t>20)outro.t=Math.round(END_CARD*60)-1; }
+  else if(outro.t>(END_CARD+1)*60)endOutro();
 }
 
 function updateOutro() {
   const f=++outro.t;
   if(f===11||f===97)sfx.pop();
   if(f===62||f===149)sfx.thud(.67);
-  if(f===76||f===(CLOSET_AT+3.25)*60)sfx.creak();
+  if(f===76)sfx.creak();
   if(f===115)sfx.cat(pick(CAT_SOUNDS.chatter.cece),.6);
   if(f===275 && sfx.ok())sfx.grains(9,.24,1800,3600,.05,.1,.12);
   if(f===361)sfx.knock('wood',.54);
   if(f===442||f===529)sfx.prance();
   if(f===496)sfx.cat(pick(CAT_SOUNDS.chatter.cleo),.5);
-  // Soft filtered breaths, then the receiver squelch and a double chirp.
-  if(f===Math.round((CLOSET_AT+5.18)*60) && sfx.ok()){
-    for(let j=0;j<5;j++)sfx.burst(j*.17,.24,'bandpass',j%2 ? 1900 : 4300,.9,.14);
-  }
-  if(f===Math.round((REPLY_AT+.25)*60) && sfx.ok()){
-    sfx.grains(19,.5,800,4700,.05,.17,.12);
-    for(const delay of [.42,.56])sfx.tone('sine',1160,1160,.09,.09,delay);
-  }
-  if(f===1226)sfx.ding();
+  if(f===Math.round(END_CARD*60)){sfx.win();sfx.cat(pick(CAT_SOUNDS.win),.6);}
   if(f>=OUTRO_LEN)endOutro();
 }
